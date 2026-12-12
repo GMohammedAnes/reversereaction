@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Reverse Reaction</title>
+<meta name="claude:search" content="Reverse Reaction is a fast reflex arcade game. An arrow flashes and you must press the opposite direction before the timer runs out, unless the prompt flips to SAME. It looks like a neon minimalist reaction trainer, similar to Simon or a Stroop test.">
+<style>
+:root{--bg:#f3f1ff;--fg:#1b1633;--card:#fff;--rev:#7c3aed;--same:#0891b2;--bad:#e11d48;--mute:#6b6590;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#110e22;--fg:#f1eeff;--card:#1d1936;--rev:#a78bfa;--same:#22d3ee;--bad:#fb7185;--mute:#9a93c4;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;user-select:none}
+#app{width:min(420px,100%);padding:16px;text-align:center}
+h1{margin:0;font-size:28px;letter-spacing:.04em}
+h1 span{color:var(--rev)}
+.sub{color:var(--mute);margin:6px 0 18px;font-size:14px}
+.hud{display:flex;justify-content:space-between;font-weight:700;margin-bottom:10px}
+.bar{height:8px;background:var(--card);border-radius:8px;overflow:hidden;margin-bottom:14px}
+#fill{height:100%;width:100%;background:var(--rev);transition:none}
+#stage{background:var(--card);border-radius:20px;padding:18px 10px;margin-bottom:16px;border:3px solid var(--rev);transition:border-color .15s}
+#mode{font-weight:800;letter-spacing:.2em;font-size:15px;color:var(--rev)}
+#arrow{font-size:96px;line-height:1.1;color:var(--rev);font-weight:700}
+.pads{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:280px;margin:0 auto}
+.pad{background:var(--card);color:var(--fg);border:2px solid var(--mute);border-radius:16px;font-size:34px;height:72px;cursor:pointer}
+.pad:active{transform:scale(.94);background:var(--rev);color:#fff}
+.u{grid-column:2}.l{grid-column:1;grid-row:2}.d{grid-column:2;grid-row:2}.r{grid-column:3;grid-row:2}
+.btn{background:var(--rev);color:#fff;border:0;border-radius:14px;padding:14px 32px;font-size:18px;font-weight:700;cursor:pointer}
+.flash{animation:f .25s}@keyframes f{50%{transform:scale(1.04)}}
+.shake{animation:s .3s}@keyframes s{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.hide{display:none}
+.rule{background:var(--card);border-radius:14px;padding:12px;margin:0 0 18px;text-align:left;font-size:14px;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>REVERSE <span>REACTION</span></h1>
+  <div id="intro">
+    <p class="sub">Your instincts are the enemy.</p>
+    <div class="rule">
+      <b style="color:var(--rev)">OPPOSITE</b>: press the reverse of the arrow.<br>
+      <b style="color:var(--same)">SAME</b>: the rule flips, press the arrow itself.<br>
+      Keys: arrows or WASD, or tap the pads. Three lives.
+    </div>
+    <button class="btn" id="start">Start</button>
+    <p class="sub" id="best"></p>
+  </div>
+  <div id="game" class="hide">
+    <div class="hud"><span id="score">0</span><span id="combo">x1</span><span id="lives">❤❤❤</span></div>
+    <div class="bar"><div id="fill"></div></div>
+    <div id="stage"><div id="mode">OPPOSITE</div><div id="arrow">↑</div></div>
+    <div class="pads">
+      <button class="pad u" data-d="0">↑</button><button class="pad l" data-d="3">←</button>
+      <button class="pad d" data-d="2">↓</button><button class="pad r" data-d="1">→</button>
+    </div>
+  </div>
+</div>
+<script>
+const A=['↑','→','↓','←'],KEYS={ArrowUp:0,w:0,ArrowRight:1,d:1,ArrowDown:2,s:2,ArrowLeft:3,a:3};
+const $=id=>document.getElementById(id);
+let S,best=0,raf,running=false;
+try{best=+localStorage.getItem('rr_best')||0}catch(e){}
+function showBest(){$('best').textContent=best?'Best: '+best:''}
+showBest();
+
+function start(){
+  S={score:0,lives:3,combo:0,round:0,dir:0,same:false,t0:0,win:1800};
+  $('intro').classList.add('hide');$('game').classList.remove('hide');
+  running=true;next();loop();
+}
+function next(){
+  S.round++;
+  let p=Math.min(.12+S.round*.012,.4);
+  S.same=S.round>4&&Math.random()<p;
+  let d;do{d=Math.floor(Math.random()*4)}while(d===S.dir&&Math.random()<.6);
+  S.dir=d;S.win=Math.max(550,1800-S.round*35);S.t0=performance.now();
+  const c=S.same?'var(--same)':'var(--rev)';
+  $('stage').style.borderColor=c;$('arrow').style.color=c;$('mode').style.color=c;$('fill').style.background=c;
+  $('mode').textContent=S.same?'SAME':'OPPOSITE';
+  $('arrow').textContent=A[d];
+  const s=$('stage');s.classList.remove('flash');void s.offsetWidth;s.classList.add('flash');
+}
+function loop(){
+  if(!running)return;
+  const left=1-(performance.now()-S.t0)/S.win;
+  $('fill').style.width=Math.max(0,left*100)+'%';
+  if(left<=0){miss();}
+  if(running)raf=requestAnimationFrame(loop);
+}
+function press(d){
+  if(!running)return;
+  const want=S.same?S.dir:(S.dir+2)%4;
+  if(d===want){
+    const left=1-(performance.now()-S.t0)/S.win;
+    S.combo++;
+    S.score+=Math.round(10*(1+S.combo*.1)+left*20);
+    hud();next();
+  }else miss();
+}
+function miss(){
+  S.lives--;S.combo=0;hud();
+  const s=$('stage');s.classList.remove('shake');void s.offsetWidth;s.classList.add('shake');
+  if(S.lives<=0)return over();
+  next();
+}
+function hud(){
+  $('score').textContent=S.score;$('combo').textContent='x'+(1+Math.floor(S.combo/5));
+  $('lives').textContent='❤'.repeat(S.lives)+'♡'.repeat(3-S.lives);
+}
+function over(){
+  running=false;cancelAnimationFrame(raf);
+  if(S.score>best){best=S.score;try{localStorage.setItem('rr_best',best)}catch(e){}}
+  $('game').classList.add('hide');$('intro').classList.remove('hide');
+  $('intro').querySelector('.sub').textContent='Game over. Score: '+S.score+' (round '+S.round+')';
+  $('start').textContent='Play again';showBest();
+}
+$('start').onclick=start;
+document.querySelectorAll('.pad').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();press(+b.dataset.d)}));
+addEventListener('keydown',e=>{
+  const k=e.key.length===1?e.key.toLowerCase():e.key;
+  if(k in KEYS){e.preventDefault();press(KEYS[k])}
+  else if((k==='Enter'||k===' ')&&!running){e.preventDefault();start()}
+});
+</script>
+</body>
+</html>
